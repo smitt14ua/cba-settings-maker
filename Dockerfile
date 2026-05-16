@@ -1,5 +1,5 @@
 # Stage 1: build frontend
-FROM --platform=linux/amd64 node:22-slim AS builder
+FROM --platform=$BUILDPLATFORM node:22-slim AS builder
 WORKDIR /workspace/app
 COPY app/package*.json ./
 RUN npm ci
