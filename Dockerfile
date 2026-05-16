@@ -1,5 +1,5 @@
 # Stage 1: build frontend
-FROM node:22-slim AS builder
+FROM --platform=linux/amd64 node:22-slim AS builder
 WORKDIR /workspace/app
 COPY app/package*.json ./
 RUN npm ci
@@ -7,7 +7,7 @@ COPY app/ ./
 RUN npm run build
 
 # Stage 2: runtime
-FROM node:22-slim
+FROM --platform=linux/amd64 node:22-slim
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends curl ca-certificates \
