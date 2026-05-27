@@ -1,19 +1,17 @@
 import { serve } from '@hono/node-server'
 import { serveStatic } from '@hono/node-server/serve-static'
 import { Hono } from 'hono'
-import { exec } from 'child_process'
-import { promisify } from 'util'
-import { cpSync, writeFileSync, readFileSync, rmSync } from 'fs'
-import { tmpdir } from 'os'
+import { readFileSync } from 'fs'
 import { join, dirname } from 'path'
-import { randomUUID } from 'crypto'
 import { fileURLToPath } from 'url'
-
-const execAsync = promisify(exec)
+import { pack } from 'armapbo'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
-const RESOURCES_CBA = join(__dirname, '..', '..', 'resources', 'cba')
+const ADDON_DIR = join(__dirname, '..', '..', 'resources', 'cba', 'addons', 'settings_userconfig')
 const PORT = 3000
+
+const prefix = readFileSync(join(ADDON_DIR, '$PBOPREFIX$'), 'utf-8').trim()
+const configCpp = readFileSync(join(ADDON_DIR, 'config.cpp'))
 
 const app = new Hono()
 
@@ -24,26 +22,14 @@ app.post('/api/cba-settings', async (c) => {
     return c.text('Request body cannot be empty', 400)
   }
 
-  const tempDir = join(tmpdir(), `cba-${randomUUID()}`)
-
   try {
-    cpSync(RESOURCES_CBA, tempDir, { recursive: true })
-    writeFileSync(
-      join(tempDir, 'addons', 'settings_userconfig', 'cba_settings.sqf'),
-      content,
-      'utf-8',
+    const pboData = pack(
+      [
+        { name: 'config.cpp', data: configCpp },
+        { name: 'cba_settings.sqf', data: Buffer.from(content, 'utf-8') },
+      ],
+      { properties: { prefix } },
     )
-
-    await execAsync('hemtt build --no-bin --no-rap', { cwd: tempDir })
-
-    const pboPath = join(
-      tempDir,
-      '.hemttout',
-      'build',
-      'addons',
-      'cba_settings_userconfig.pbo',
-    )
-    const pboData = readFileSync(pboPath)
 
     c.header('Content-Type', 'application/octet-stream')
     c.header(
@@ -52,12 +38,9 @@ app.post('/api/cba-settings', async (c) => {
     )
     return c.body(pboData)
   } catch (err) {
-    const e = err as { stderr?: string; stdout?: string; message?: string }
-    const detail = e.stderr || e.stdout || e.message || 'Unknown error'
-    console.error('Build failed:', detail)
-    return c.text(`Build failed:\n${detail}`, 500)
-  } finally {
-    rmSync(tempDir, { recursive: true, force: true })
+    const e = err as { message?: string }
+    console.error('Pack failed:', e.message)
+    return c.text(`Pack failed:\n${e.message}`, 500)
   }
 })
 
