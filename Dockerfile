@@ -8,7 +8,7 @@ COPY app/ ./
 RUN npm run build
 
 # Stage 2: runtime
-FROM --platform=linux/amd64 node:22-slim
+FROM --platform=$BUILDPLATFORM node:22-slim
 
 WORKDIR /workspace/app
 
